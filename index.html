@@ -1,0 +1,1620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SerpentRealm 3D | Living Snakes & Ladders Arena</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js r128 for 3D Board, Slithering Serpents & Ladders -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- PeerJS for Serverless WebRTC P2P Multiplayer -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <!-- Google Fonts: Cinzel & Plus Jakarta Sans -->
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: #040d0a;
+            color: #f8fafc;
+            user-select: none;
+        }
+
+        .font-mythic {
+            font-family: 'Cinzel', serif;
+        }
+
+        #serpent-3d-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            display: block;
+            z-index: 0;
+            cursor: grab;
+        }
+        #serpent-3d-canvas:active {
+            cursor: grabbing;
+        }
+
+        /* Emerald & Gold Mystical Glass Panels */
+        .temple-glass {
+            background: rgba(6, 20, 16, 0.85);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1.5px solid rgba(251, 191, 36, 0.45);
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85), inset 0 0 24px rgba(16, 185, 129, 0.14);
+        }
+
+        .temple-card {
+            background: rgba(10, 31, 25, 0.82);
+            border: 1px solid rgba(52, 211, 153, 0.28);
+            transition: all 0.18s ease;
+        }
+        .temple-card:hover {
+            border-color: #fbbf24;
+            box-shadow: 0 0 20px rgba(251, 191, 36, 0.22);
+        }
+
+        .btn-gold {
+            transition: transform 0.12s ease, box-shadow 0.15s ease;
+        }
+        .btn-gold:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: none !important;
+        }
+
+        @keyframes pulseEmerald {
+            0%, 100% { box-shadow: 0 0 0 2px #fbbf24, 0 0 20px rgba(251, 191, 36, 0.65); }
+            50% { box-shadow: 0 0 0 4px #fef08a, 0 0 34px rgba(251, 191, 36, 0.95); }
+        }
+        .active-turn-glow {
+            animation: pulseEmerald 1.8s infinite;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- =========================================================================
+         1. FULL-VIEWPORT 3D THREE.JS LIVING SERPENTS & LADDERS CANVAS
+         ========================================================================= -->
+    <canvas id="serpent-3d-canvas"></canvas>
+
+    <!-- =========================================================================
+         2. TOP TEMPLE HUD BAR (CAMERA ANGLE, 3D VIEW TOGGLE, PING & AUDIO)
+         ========================================================================= -->
+    <header class="fixed top-0 left-0 right-0 z-30 px-3 md:px-6 pt-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <div class="pointer-events-auto flex items-center gap-2.5 bg-emerald-950/90 backdrop-blur px-3.5 py-1.5 rounded-full border border-amber-400/70 shadow-lg">
+            <span class="text-lg">🐍</span>
+            <span class="font-mythic font-black text-amber-300 text-xs md:text-sm tracking-wider">SERPENTREALM 3D</span>
+            <span class="hidden sm:inline-block bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">Living Vipers</span>
+        </div>
+
+        <div class="pointer-events-auto flex items-center gap-2">
+            <!-- Camera Preset Switch -->
+            <button onclick="cycleCameraAngle()" class="bg-emerald-950/90 hover:bg-emerald-900 text-amber-300 font-bold px-3 py-1.5 rounded-full border border-amber-400/50 text-xs flex items-center gap-1.5 transition" title="Switch 3D Camera">
+                <i class="fa-solid fa-video"></i>
+                <span id="cam-label" class="hidden sm:inline">3D Angled</span>
+            </button>
+
+            <!-- Scenic 3D Board View Toggle -->
+            <button id="btn-scenic" onclick="toggleScenicView()" class="bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 font-bold px-3.5 py-1.5 rounded-full border border-amber-400/50 text-xs flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-eye"></i>
+                <span id="scenic-text">Watch Serpents</span>
+            </button>
+
+            <!-- Live P2P Ping -->
+            <div id="ping-badge" class="hidden items-center gap-1.5 bg-emerald-950/90 text-emerald-300 px-3 py-1.5 rounded-full border border-emerald-400/50 text-xs font-bold">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                <span id="ping-text">P2P 18ms</span>
+            </div>
+
+            <!-- Sound Toggle -->
+            <button onclick="toggleSound()" class="bg-emerald-950/90 hover:bg-emerald-900 text-amber-300 w-9 h-9 rounded-full border border-amber-400/40 flex items-center justify-center transition">
+                <i id="sound-icon" class="fa-solid fa-volume-high"></i>
+            </button>
+
+            <!-- Exit Match -->
+            <button id="btn-exit-match" onclick="openExitModal()" class="hidden bg-rose-600/90 hover:bg-rose-500 text-white font-bold px-3 py-1.5 rounded-full border border-rose-300/60 text-xs items-center gap-1.5 transition">
+                <i class="fa-solid fa-right-from-bracket"></i>
+                <span class="hidden sm:inline">Exit</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Return Pill during Scenic View -->
+    <div id="scenic-return-pill" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3 temple-glass px-5 py-3 rounded-full border border-amber-400">
+        <span class="text-amber-200 text-xs md:text-sm font-bold">🐍 Watch the articulated serpents roam live across the 100 tiles!</span>
+        <button onclick="toggleScenicView()" class="px-4 py-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs rounded-full">
+            Open Lobby 🎲
+        </button>
+    </div>
+
+    <!-- =========================================================================
+         3. LOBBY OVERLAY (1v1 WEBRTC ROOM CODE/LINK OR LOCAL / AI MODE)
+         ========================================================================= -->
+    <main id="lobby-overlay" class="fixed inset-0 z-20 flex items-center justify-center p-3 md:p-5 overflow-y-auto">
+        <div class="temple-glass w-full max-w-4xl rounded-3xl p-5 md:p-7 my-auto">
+            <div class="text-center mb-4">
+                <div class="inline-flex items-center gap-2 bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[11px] font-bold uppercase tracking-widest px-3.5 py-1 rounded-full mb-1.5">
+                    <span>🐍 Living Roaming Vipers</span>
+                    <span>•</span>
+                    <span>🪜 Golden Ladders</span>
+                    <span>•</span>
+                    <span>🎲 WebRTC P2P</span>
+                </div>
+                <h1 class="font-mythic text-3xl md:text-5xl font-black tracking-tight text-white">
+                    SERPENT<span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-amber-300 to-rose-400">REALM 3D</span>
+                </h1>
+                <p class="text-emerald-100/85 text-xs md:text-sm font-medium mt-1 max-w-2xl mx-auto">
+                    Unlike static boards, <strong>realistic 3D serpents slowly slither across the temple tiles</strong>—if a viper's fangs cross your tile or you land on its head, you slide down to its tail tip!
+                </p>
+            </div>
+
+            <!-- Mode Selector Tabs -->
+            <div class="grid grid-cols-2 gap-2 p-1.5 bg-black/40 border border-emerald-500/30 rounded-2xl max-w-md mx-auto mb-5">
+                <button id="tab-webrtc" onclick="setLobbyMode('webrtc')" class="py-2 px-3 rounded-xl font-bold text-xs md:text-sm bg-amber-400 text-slate-950 shadow transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-wifi"></i>
+                    <span>1v1 Live WebRTC</span>
+                </button>
+                <button id="tab-local" onclick="setLobbyMode('local')" class="py-2 px-3 rounded-xl font-bold text-xs md:text-sm text-emerald-100 hover:bg-emerald-900/50 transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-gamepad"></i>
+                    <span>Local / Vs Temple-AI</span>
+                </button>
+            </div>
+
+            <!-- TAB A: 1v1 LIVE WEBRTC MULTIPLAYER -->
+            <div id="view-webrtc" class="space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    <div class="temple-card p-3.5 rounded-2xl">
+                        <label class="block text-[11px] font-bold uppercase text-amber-300 mb-1">
+                            🧭 Explorer Name
+                        </label>
+                        <input id="rtc-name" type="text" value="Jade_Explorer" maxlength="16"
+                            class="w-full px-3.5 py-2 rounded-xl bg-black/50 border border-amber-400/40 focus:border-amber-300 focus:outline-none font-bold text-white text-sm">
+                    </div>
+
+                    <div class="temple-card p-3.5 rounded-2xl">
+                        <label class="block text-[11px] font-bold uppercase text-emerald-300 mb-1">
+                            🐍 Living Serpents Density
+                        </label>
+                        <select id="rtc-snake-count" class="w-full px-3.5 py-2 rounded-xl bg-black/50 border border-emerald-400/40 focus:border-emerald-300 focus:outline-none font-bold text-white text-sm">
+                            <option value="5">5 Roaming Vipers (Balanced)</option>
+                            <option value="7" selected>7 Roaming Vipers (Perilous Jungle)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- HOST TEMPLE -->
+                    <div class="bg-gradient-to-br from-emerald-900/70 to-black/80 p-4 md:p-5 rounded-2xl border border-emerald-400/50 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full">Emerald Totem</span>
+                                <span class="text-lg">🟢🎲</span>
+                            </div>
+                            <h3 class="font-mythic font-bold text-lg text-white">Create Temple Room</h3>
+                            <p class="text-xs text-emerald-100/75 mt-0.5 mb-3">
+                                Generate a 6-character Room Code &amp; Invite Link so your rival can play on their own screen.
+                            </p>
+                        </div>
+
+                        <div id="host-idle-box">
+                            <button id="btn-create-room" onclick="createWebRTCRoom()" class="btn-gold w-full py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs md:text-sm rounded-xl shadow-[0_4px_0_#064e3b] flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-satellite-dish"></i>
+                                <span>Create Room &amp; Invite Link</span>
+                            </button>
+                        </div>
+
+                        <div id="host-active-box" class="hidden space-y-2.5 bg-black/70 p-3 rounded-xl border border-emerald-400/40">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <span class="text-[10px] uppercase text-slate-400 block">Room Code</span>
+                                    <span id="display-room-code" class="font-mono font-extrabold text-2xl tracking-widest text-emerald-400">------</span>
+                                </div>
+                                <button onclick="copyRoomCode()" class="px-3 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-emerald-200 font-bold text-xs rounded-lg">
+                                    <i class="fa-solid fa-copy mr-1"></i>Copy Code
+                                </button>
+                            </div>
+
+                            <div>
+                                <span class="text-[10px] uppercase text-slate-400 block mb-1">Invite Link</span>
+                                <div class="flex gap-1.5">
+                                    <input id="display-invite-link" type="text" readonly class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-[11px] font-mono text-amber-200">
+                                    <button onclick="copyInviteLink()" class="px-3 py-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs rounded-lg flex-shrink-0">
+                                        Copy Link
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center gap-2 text-xs font-bold text-amber-300 bg-amber-500/10 px-2.5 py-1.5 rounded-lg border border-amber-400/30">
+                                <i class="fa-solid fa-spinner fa-spin"></i>
+                                <span id="host-status-text">Awaiting rival explorer...</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- JOIN TEMPLE -->
+                    <div class="bg-gradient-to-br from-amber-950/70 to-black/80 p-4 md:p-5 rounded-2xl border border-amber-400/50 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="bg-amber-500/20 border border-amber-400 text-amber-300 text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full">Ruby Totem</span>
+                                <span class="text-lg">🔴🐍</span>
+                            </div>
+                            <h3 class="font-mythic font-bold text-lg text-white">Join Temple Room</h3>
+                            <p class="text-xs text-emerald-100/75 mt-0.5 mb-3">
+                                Enter the 6-character Room Code from your friend (auto-filled when opening an Invite Link).
+                            </p>
+                        </div>
+
+                        <div class="space-y-2.5">
+                            <input id="input-join-code" type="text" maxlength="6" placeholder="E.G. VIPER7"
+                                class="w-full px-4 py-2.5 rounded-xl bg-black/60 border-2 border-amber-400/50 focus:border-amber-300 focus:outline-none font-mono font-extrabold text-xl text-center uppercase tracking-widest text-amber-300">
+                            <button id="btn-join-room" onclick="joinWebRTCRoom()" class="btn-gold w-full py-3 bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs md:text-sm rounded-xl shadow-[0_4px_0_#78350f] flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-bolt"></i>
+                                <span>Connect &amp; Enter Temple</span>
+                            </button>
+                            <p id="join-status-text" class="hidden text-xs font-bold text-center text-amber-300"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB B: LOCAL / VS TEMPLE-AI MODE -->
+            <div id="view-local" class="hidden space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="temple-card p-3.5 rounded-2xl">
+                        <label class="block text-[11px] font-bold uppercase text-amber-300 mb-1">Players Setup</label>
+                        <select id="local-mode-select" class="w-full px-3 py-2 rounded-xl bg-black/50 border border-amber-400/40 font-bold text-white text-sm">
+                            <option value="2p_ai" selected>1 Human vs Temple-AI</option>
+                            <option value="2p_pass">2 Humans Pass &amp; Play</option>
+                            <option value="3p_ai">1 Human vs 2 Temple-AIs</option>
+                        </select>
+                    </div>
+                    <div class="temple-card p-3.5 rounded-2xl">
+                        <label class="block text-[11px] font-bold uppercase text-emerald-300 mb-1">Roaming Serpents</label>
+                        <select id="local-snake-count" class="w-full px-3 py-2 rounded-xl bg-black/50 border border-emerald-400/40 font-bold text-white text-sm">
+                            <option value="5">5 Living Vipers</option>
+                            <option value="7" selected>7 Living Vipers</option>
+                        </select>
+                    </div>
+                    <div class="temple-card p-3.5 rounded-2xl">
+                        <label class="block text-[11px] font-bold uppercase text-cyan-300 mb-1">Your Explorer Name</label>
+                        <input id="local-p1-name" type="text" value="Jade_Explorer" maxlength="14" class="w-full px-3 py-2 rounded-xl bg-black/50 border border-cyan-400/40 font-bold text-white text-sm">
+                    </div>
+                </div>
+
+                <div class="text-center pt-1">
+                    <button onclick="startLocalMatch()" class="btn-gold px-10 py-3.5 bg-gradient-to-r from-emerald-400 via-teal-400 to-amber-300 text-slate-950 font-mythic font-black text-sm md:text-base rounded-2xl shadow-[0_5px_0_#064e3b]">
+                        🐍 ENTER LIVING SERPENT TEMPLE 🎲
+                    </button>
+                </div>
+            </div>
+
+            <p id="lobby-toast" class="hidden mt-3 text-center text-xs font-bold text-emerald-300 bg-emerald-950/95 border border-emerald-400/50 py-1.5 px-3 rounded-xl"></p>
+        </div>
+    </main>
+
+    <!-- =========================================================================
+         4. IN-GAME TEMPLE HUD (PLAYER TILE PROGRESS, LIVE SNAKE RADAR & DICE)
+         ========================================================================= -->
+    <section id="arena-hud" class="hidden fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-2.5 md:p-4 pt-14 md:pt-16">
+
+        <!-- TOP EXPLORER TILE STANDINGS -->
+        <div id="players-hud-row" class="pointer-events-auto max-w-4xl w-full mx-auto grid grid-cols-2 md:grid-cols-3 gap-2.5">
+            <!-- Populated dynamically -->
+        </div>
+
+        <!-- CENTER DRAMATIC EVENT BANNER (SNAKE BITE / LADDER CLIMB) -->
+        <div id="event-banner" class="hidden self-center pointer-events-none">
+            <div id="event-banner-card" class="temple-glass px-7 py-3.5 rounded-3xl border-2 border-rose-500 text-center shadow-2xl">
+                <div id="event-banner-emoji" class="text-4xl mb-0.5">🐍 fangs!</div>
+                <div id="event-banner-title" class="font-mythic font-black text-lg md:text-2xl text-rose-400">
+                    VENOMOUS BITE! SLIDING TO TAIL TIP!
+                </div>
+                <p id="event-banner-sub" class="text-xs md:text-sm text-white font-bold mt-0.5">
+                    Dragged down from Tile 64 to Tile 23!
+                </p>
+            </div>
+        </div>
+
+        <!-- BOTTOM 3D DICE LAUNCHER & LIVE VIPER WARNING -->
+        <div class="pointer-events-auto max-w-xl w-full mx-auto temple-glass rounded-3xl p-3.5 md:p-4 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-14 h-14 md:w-16 md:h-16 rounded-2xl bg-black/80 border-2 border-amber-400 flex flex-col items-center justify-center shadow-[0_0_20px_rgba(251,191,36,0.3)]">
+                    <span class="text-[9px] font-bold uppercase text-amber-300">ROLL</span>
+                    <span id="dice-num-display" class="font-mythic font-black text-2xl md:text-3xl text-white">6</span>
+                </div>
+                <div>
+                    <div id="turn-headline" class="font-mythic font-bold text-sm md:text-base text-emerald-300">
+                        Jade_Explorer's Turn
+                    </div>
+                    <p id="turn-subtext" class="text-xs md:text-sm text-emerald-100/85 font-semibold">
+                        Watch the roaming snakes! Press ROLL DICE or Spacebar.
+                    </p>
+                </div>
+            </div>
+
+            <button id="btn-roll-dice" onclick="handleRollDice()" class="btn-gold px-6 md:px-8 py-3.5 bg-gradient-to-r from-amber-400 to-emerald-400 hover:from-amber-300 hover:to-emerald-300 disabled:opacity-40 text-slate-950 font-mythic font-black text-xs md:text-sm rounded-2xl shadow-[0_4px_0_#064e3b] flex items-center gap-2 flex-shrink-0">
+                <i class="fa-solid fa-dice-d6 text-lg"></i>
+                <span>ROLL DICE</span>
+            </button>
+        </div>
+    </section>
+
+    <!-- =========================================================================
+         5. VICTORY CROWN MODAL & EXIT CONFIRMATION
+         ========================================================================= -->
+    <div id="victory-modal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="temple-glass w-full max-w-lg rounded-3xl p-6 md:p-8 text-center border-2 border-amber-400">
+            <div class="text-6xl mb-2">👑🐍</div>
+            <span class="bg-amber-400/20 border border-amber-400 text-amber-300 text-xs font-bold px-3.5 py-1 rounded-full uppercase">
+                Tile 100 Reached • Temple Conquered
+            </span>
+            <h2 id="victory-title" class="font-mythic text-2xl md:text-4xl font-black text-white mt-2">
+                Jade_Explorer Wins!
+            </h2>
+            <p id="victory-desc" class="text-emerald-100/80 text-sm mt-1 mb-6">
+                Survived the roaming serpents and ascended to Tile 100!
+            </p>
+            <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                <button onclick="requestRematch()" class="btn-gold px-7 py-3 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-xs md:text-sm rounded-2xl shadow-[0_4px_0_#064e3b]">
+                    🔄 Play Again
+                </button>
+                <button onclick="exitToLobby()" class="btn-gold px-7 py-3 bg-slate-800 hover:bg-slate-700 text-white font-extrabold text-xs md:text-sm rounded-2xl">
+                    🏠 Return to Lobby
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="exit-modal" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+        <div class="temple-glass w-full max-w-sm rounded-3xl p-6 text-center border border-rose-500/60">
+            <h3 class="font-mythic font-bold text-lg text-white mb-1">Leave Serpent Temple?</h3>
+            <p class="text-xs text-emerald-100/75 mb-5">Your current match and WebRTC room will close.</p>
+            <div class="flex gap-3 justify-center">
+                <button onclick="closeExitModal()" class="px-5 py-2 rounded-xl bg-slate-800 text-slate-200 font-bold text-sm">Stay</button>
+                <button onclick="exitToLobby()" class="px-5 py-2 rounded-xl bg-rose-600 text-white font-bold text-sm">Leave</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================================
+         6. COMPLETE 3D THREE.JS, LIVING SERPENT AI, RULES & WEBRTC SCRIPT
+         ========================================================================= -->
+    <script>
+        /* ---------------------------------------------------------------------
+           A. MYTHIC TEMPLE WEB AUDIO SYNTHESIZER (DICE, HISS BITE & LADDER HARP)
+           --------------------------------------------------------------------- */
+        const TempleSFX = {
+            ctx: null,
+            muted: false,
+            init() {
+                if (!this.ctx) {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AC();
+                }
+                if (this.ctx.state === 'suspended') this.ctx.resume();
+            },
+            tone(freq, type, dur, delay = 0, vol = 0.14) {
+                if (this.muted) return;
+                this.init();
+                const t = this.ctx.currentTime + delay;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, t);
+                gain.gain.setValueAtTime(vol, t);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(t);
+                osc.stop(t + dur);
+            },
+            click() { this.tone(680, 'sine', 0.08, 0, 0.1); },
+            diceRoll() {
+                for (let i = 0; i < 6; i++) {
+                    this.tone(240 + i * 85, 'triangle', 0.06, i * 0.055, 0.12);
+                }
+            },
+            stepHop(n = 0) {
+                this.tone(440 + n * 35, 'sine', 0.08, 0, 0.12);
+            },
+            ladderClimb() {
+                [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+                    this.tone(f, 'sine', 0.22, i * 0.07, 0.16);
+                });
+            },
+            snakeBiteHiss() {
+                if (this.muted) return;
+                this.init();
+                // Filtered white-noise serpent hiss + descending venom slide
+                const dur = 0.65;
+                const buf = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * dur), this.ctx.sampleRate);
+                const data = buf.getChannelData(0);
+                for (let i = 0; i < data.length; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.25));
+                }
+                const src = this.ctx.createBufferSource();
+                src.buffer = buf;
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.value = 3400;
+                filter.Q.value = 2.0;
+                const gain = this.ctx.createGain();
+                gain.gain.value = 0.28;
+                src.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                src.start();
+
+                this.tone(360, 'sawtooth', 0.45, 0.05, 0.18);
+                this.tone(140, 'sawtooth', 0.45, 0.22, 0.18);
+            },
+            victoryFanfare() {
+                [523.25, 659.25, 783.99, 1046.5, 1567.98].forEach((f, i) => {
+                    this.tone(f, 'triangle', 0.35, i * 0.09, 0.2);
+                });
+            }
+        };
+
+        function toggleSound() {
+            TempleSFX.muted = !TempleSFX.muted;
+            document.getElementById('sound-icon').className = TempleSFX.muted
+                ? 'fa-solid fa-volume-xmark text-rose-500'
+                : 'fa-solid fa-volume-high text-amber-300';
+        }
+
+        /* ---------------------------------------------------------------------
+           B. 10x10 BOUSTROPHEDON BOARD COORDINATES & LADDERS
+              Tile 1 (Bottom-Left) -> Tile 100 (Top-Left)
+              World X in [-6.75, +6.75], Z in [+6.75, -6.75] (spacing 1.5 units)
+           --------------------------------------------------------------------- */
+        const TILE_STEP = 1.5;
+
+        function tileToWorldXZ(tileNum) {
+            const clamped = Math.max(1, Math.min(100, Math.round(tileNum)));
+            const idx = clamped - 1;
+            const row = Math.floor(idx / 10); // 0 (bottom) to 9 (top)
+            const colInRow = idx % 10;
+            const col = (row % 2 === 0) ? colInRow : (9 - colInRow);
+            return {
+                x: (col - 4.5) * TILE_STEP,
+                z: (4.5 - row) * TILE_STEP,
+                row,
+                col
+            };
+        }
+
+        function worldXZToTile(x, z) {
+            const col = Math.max(0, Math.min(9, Math.round(x / TILE_STEP + 4.5)));
+            const row = Math.max(0, Math.min(9, Math.round(4.5 - z / TILE_STEP)));
+            const colInRow = (row % 2 === 0) ? col : (9 - col);
+            return row * 10 + colInRow + 1;
+        }
+
+        // Fixed Golden Temple Ladders (from -> to)
+        const LADDERS = [
+            { from: 4,  to: 25 },
+            { from: 13, to: 46 },
+            { from: 28, to: 55 },
+            { from: 33, to: 68 },
+            { from: 42, to: 81 },
+            { from: 57, to: 86 },
+            { from: 71, to: 92 }
+        ];
+
+        /* ---------------------------------------------------------------------
+           C. LIVING ROAMING 3D SERPENTS DATA & SLITHERING KINEMATICS
+              Each serpent has an articulated 3D spine (Head with fangs & eyes +
+              18 tapered scaled body segments down to a pointed tail tip).
+              They slowly roam across the board while maintaining Head > Tail!
+           --------------------------------------------------------------------- */
+        const SERPENT_TEMPLATES = [
+            { color: 0xef4444, stripe: 0xfbbf24, homeHead: 98, homeTail: 62, phase: 0.0,  ampX: 2.1, ampZ: 0.85, freq: 0.24 }, // Crimson King Cobra
+            { color: 0xa855f7, stripe: 0x38bdf8, homeHead: 89, homeTail: 51, phase: 1.4,  ampX: 2.2, ampZ: 0.9,  freq: 0.21 }, // Amethyst Viper
+            { color: 0x10b981, stripe: 0xfde047, homeHead: 76, homeTail: 36, phase: 2.7,  ampX: 2.0, ampZ: 0.8,  freq: 0.26 }, // Emerald Python
+            { color: 0xf97316, stripe: 0x0f172a, homeHead: 65, homeTail: 27, phase: 4.1,  ampX: 2.3, ampZ: 0.85, freq: 0.22 }, // Tiger Adder
+            { color: 0xec4899, stripe: 0xfef08a, homeHead: 54, homeTail: 16, phase: 5.2,  ampX: 2.1, ampZ: 0.75, freq: 0.25 }, // Coral Asp
+            { color: 0x06b6d4, stripe: 0xffffff, homeHead: 47, homeTail: 9,  phase: 0.8,  ampX: 2.0, ampZ: 0.8,  freq: 0.23 }, // Azure Mamba
+            { color: 0xeab308, stripe: 0x991b1b, homeHead: 38, homeTail: 6,  phase: 3.3,  ampX: 1.9, ampZ: 0.75, freq: 0.27 }  // Golden Boa
+        ];
+
+        /* ---------------------------------------------------------------------
+           D. APPLICATION & MULTIPLAYER STATE
+           --------------------------------------------------------------------- */
+        const game = {
+            mode: 'webrtc',      // 'webrtc' | 'local'
+            isHost: true,
+            peer: null,
+            conn: null,
+            roomCode: '',
+            pingTimer: null,
+
+            inMatch: false,
+            snakeCount: 7,
+            players: [],         // { id, name, hex, threeColor, tile, isAI, isRemote, mesh }
+            turnIdx: 0,
+            phase: 'WAIT_ROLL',  // 'WAIT_ROLL' | 'ROLLING' | 'MOVING' | 'GAME_OVER'
+            diceVal: 6
+        };
+
+        /* ---------------------------------------------------------------------
+           E. LOBBY UI & SCENIC SERPENT WATCH MODE
+           --------------------------------------------------------------------- */
+        function setLobbyMode(mode) {
+            TempleSFX.click();
+            game.mode = mode;
+            const isRtc = mode === 'webrtc';
+            document.getElementById('tab-webrtc').className = isRtc
+                ? "py-2 px-3 rounded-xl font-bold text-xs md:text-sm bg-amber-400 text-slate-950 shadow transition flex items-center justify-center gap-2"
+                : "py-2 px-3 rounded-xl font-bold text-xs md:text-sm text-emerald-100 hover:bg-emerald-900/50 transition flex items-center justify-center gap-2";
+            document.getElementById('tab-local').className = !isRtc
+                ? "py-2 px-3 rounded-xl font-bold text-xs md:text-sm bg-amber-400 text-slate-950 shadow transition flex items-center justify-center gap-2"
+                : "py-2 px-3 rounded-xl font-bold text-xs md:text-sm text-emerald-100 hover:bg-emerald-900/50 transition flex items-center justify-center gap-2";
+
+            document.getElementById('view-webrtc').classList.toggle('hidden', !isRtc);
+            document.getElementById('view-local').classList.toggle('hidden', isRtc);
+        }
+
+        function toggleScenicView() {
+            TempleSFX.click();
+            const lobby = document.getElementById('lobby-overlay');
+            const pill = document.getElementById('scenic-return-pill');
+            const hiding = !lobby.classList.contains('hidden');
+            lobby.classList.toggle('hidden', hiding);
+            pill.classList.toggle('hidden', !hiding);
+            document.getElementById('scenic-text').textContent = hiding ? 'Open Lobby' : 'Watch Serpents';
+        }
+
+        function showLobbyToast(msg, isErr = false) {
+            const el = document.getElementById('lobby-toast');
+            el.textContent = msg;
+            el.className = isErr
+                ? "mt-3 text-center text-xs font-bold text-rose-300 bg-rose-950/95 border border-rose-500/50 py-1.5 px-3 rounded-xl block"
+                : "mt-3 text-center text-xs font-bold text-emerald-300 bg-emerald-950/95 border border-emerald-400/50 py-1.5 px-3 rounded-xl block";
+            setTimeout(() => el.classList.add('hidden'), 3200);
+        }
+
+        /* ---------------------------------------------------------------------
+           F. WEBRTC (PEERJS + SANDBOX BROADCASTCHANNEL FALLBACK) MULTIPLAYER
+           --------------------------------------------------------------------- */
+        let fallbackBC = null;
+
+        function genRoomCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let s = '';
+            for (let i = 0; i < 6; i++) s += chars[Math.floor(Math.random() * chars.length)];
+            return s;
+        }
+
+        function attachFallbackBC(code, isHost) {
+            if (fallbackBC) fallbackBC.close();
+            if (typeof BroadcastChannel === 'undefined') return null;
+
+            const bc = new BroadcastChannel(`SERPENTREALM_3D_${code}`);
+            const wrap = {
+                open: true,
+                isFallback: true,
+                send(data) { bc.postMessage(data); },
+                close() { this.open = false; bc.close(); }
+            };
+            bc.onmessage = (e) => { if (wrap.open) handleNetPacket(e.data); };
+
+            if (!isHost) {
+                setTimeout(() => {
+                    if (wrap.open) {
+                        const name = document.getElementById('rtc-name').value.trim() || 'Ruby_Guest';
+                        wrap.send({ type: 'PEER_JOINED', name });
+                    }
+                }, 160);
+            }
+            return wrap;
+        }
+
+        function revealHostUI(isSandbox) {
+            document.getElementById('host-idle-box').classList.add('hidden');
+            document.getElementById('host-active-box').classList.remove('hidden');
+            document.getElementById('display-room-code').textContent = game.roomCode;
+
+            const url = new URL(window.location.href);
+            url.searchParams.set('room', game.roomCode);
+            document.getElementById('display-invite-link').value = url.toString();
+
+            document.getElementById('host-status-text').textContent = isSandbox
+                ? 'Tab-P2P Ready: Open a 2nd browser tab & enter this Room Code!'
+                : 'Awaiting rival explorer...';
+        }
+
+        function createWebRTCRoom() {
+            TempleSFX.init();
+            TempleSFX.click();
+            game.isHost = true;
+            game.mode = 'webrtc';
+            game.roomCode = genRoomCode();
+            game.snakeCount = parseInt(document.getElementById('rtc-snake-count').value, 10);
+
+            fallbackBC = attachFallbackBC(game.roomCode, true);
+
+            const btn = document.getElementById('btn-create-room');
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Opening Temple...`;
+
+            if (game.peer) { try { game.peer.destroy(); } catch (e) {} game.peer = null; }
+
+            try {
+                if (typeof Peer === 'undefined') throw new Error('No PeerJS');
+                game.peer = new Peer(`SREALM-${game.roomCode}`, {
+                    config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }
+                });
+                game.peer.on('open', () => revealHostUI(false));
+                game.peer.on('connection', (conn) => {
+                    if (fallbackBC) { fallbackBC.close(); fallbackBC = null; }
+                    game.conn = conn;
+                    bindConnHandlers();
+                });
+                game.peer.on('error', () => {
+                    game.conn = fallbackBC;
+                    revealHostUI(true);
+                });
+            } catch (e) {
+                game.conn = fallbackBC;
+                revealHostUI(true);
+            }
+        }
+
+        function joinWebRTCRoom() {
+            TempleSFX.init();
+            TempleSFX.click();
+            const code = document.getElementById('input-join-code').value.trim().toUpperCase();
+            if (code.length < 4) {
+                showLobbyToast("Enter a valid 6-character Room Code!", true);
+                return;
+            }
+            game.isHost = false;
+            game.mode = 'webrtc';
+            game.roomCode = code;
+
+            const btn = document.getElementById('btn-join-room');
+            const lbl = document.getElementById('join-status-text');
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Linking...`;
+            lbl.textContent = `Dialing Temple ${code}...`;
+            lbl.classList.remove('hidden');
+
+            fallbackBC = attachFallbackBC(code, false);
+
+            if (game.peer) { try { game.peer.destroy(); } catch (e) {} game.peer = null; }
+
+            try {
+                if (typeof Peer === 'undefined') throw new Error('No PeerJS');
+                game.peer = new Peer({
+                    config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }
+                });
+                game.peer.on('open', () => {
+                    const conn = game.peer.connect(`SREALM-${code}`, { reliable: true });
+                    game.conn = conn;
+                    bindConnHandlers();
+                });
+                game.peer.on('error', () => {
+                    game.conn = fallbackBC;
+                    lbl.textContent = "Tab-P2P Link Active! Waiting for Host tab...";
+                });
+            } catch (e) {
+                game.conn = fallbackBC;
+                lbl.textContent = "Tab-P2P Link Active! Connecting to Host tab...";
+            }
+        }
+
+        function bindConnHandlers() {
+            const conn = game.conn;
+            conn.on('open', () => {
+                startPingLoop();
+                if (!game.isHost) {
+                    const name = document.getElementById('rtc-name').value.trim() || 'Ruby_Guest';
+                    conn.send({ type: 'PEER_JOINED', name });
+                }
+            });
+            conn.on('data', (pkt) => handleNetPacket(pkt));
+        }
+
+        function startPingLoop() {
+            const badge = document.getElementById('ping-badge');
+            badge.classList.remove('hidden');
+            badge.classList.add('flex');
+            if (game.pingTimer) clearInterval(game.pingTimer);
+            game.pingTimer = setInterval(() => {
+                if (game.conn && game.conn.open) game.conn.send({ type: 'PING', ts: Date.now() });
+            }, 2500);
+        }
+
+        function handleNetPacket(pkt) {
+            if (!pkt || !pkt.type) return;
+            switch (pkt.type) {
+                case 'PING':
+                    if (game.conn && game.conn.open) game.conn.send({ type: 'PONG', ts: pkt.ts });
+                    break;
+                case 'PONG':
+                    document.getElementById('ping-text').textContent = game.conn && game.conn.isFallback
+                        ? `Tab-P2P ${Math.max(1, Date.now() - pkt.ts)}ms`
+                        : `P2P ${Math.max(8, Date.now() - pkt.ts)}ms`;
+                    break;
+                case 'PEER_JOINED':
+                    if (!game.isHost) return;
+                    if (!game.conn && fallbackBC) game.conn = fallbackBC;
+                    startPingLoop();
+                    const hostName = document.getElementById('rtc-name').value.trim() || 'Jade_Host';
+                    const guestName = pkt.name;
+                    const syncClock = world3D.simTime;
+                    game.conn.send({
+                        type: 'START_MATCH',
+                        hostName,
+                        guestName,
+                        snakeCount: game.snakeCount,
+                        syncClock
+                    });
+                    setupWebRTCMatch(hostName, guestName, game.snakeCount, syncClock);
+                    break;
+                case 'START_MATCH':
+                    if (!game.conn && fallbackBC) game.conn = fallbackBC;
+                    startPingLoop();
+                    setupWebRTCMatch(pkt.hostName, pkt.guestName, pkt.snakeCount, pkt.syncClock);
+                    break;
+                case 'DICE_ROLLED':
+                    executeDiceRollSequence(pkt.val, true);
+                    break;
+                case 'REMATCH':
+                    setupWebRTCMatch(game.players[0].name, game.players[1].name, game.snakeCount, world3D.simTime);
+                    break;
+            }
+        }
+
+        function copyRoomCode() {
+            copyStr(game.roomCode);
+            showLobbyToast(`Copied Room Code: ${game.roomCode}`);
+        }
+        function copyInviteLink() {
+            copyStr(document.getElementById('display-invite-link').value);
+            showLobbyToast("Invite Link copied! Share it with your rival.");
+        }
+        function copyStr(s) {
+            const ta = document.createElement('textarea');
+            ta.value = s;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+        }
+
+        /* ---------------------------------------------------------------------
+           G. MATCH SETUP & LIVING SERPENT COLLISION + BOARD RULES ENGINE
+           --------------------------------------------------------------------- */
+        function setupWebRTCMatch(hostName, guestName, snakeCount, syncClock = 0) {
+            game.snakeCount = snakeCount;
+            world3D.simTime = syncClock;
+            rebuildLivingSerpents(snakeCount);
+
+            game.players = [
+                { id: 0, name: hostName, hex: '#10b981', threeColor: 0x10b981, tile: 1, isAI: false, isRemote: !game.isHost, mesh: null },
+                { id: 1, name: guestName, hex: '#f43f5e', threeColor: 0xf43f5e, tile: 1, isAI: false, isRemote: game.isHost, mesh: null }
+            ];
+            enterMatchArena();
+        }
+
+        function startLocalMatch() {
+            TempleSFX.init();
+            TempleSFX.click();
+            game.mode = 'local';
+            game.isHost = true;
+
+            const sel = document.getElementById('local-mode-select').value;
+            game.snakeCount = parseInt(document.getElementById('local-snake-count').value, 10);
+            const p1Name = document.getElementById('local-p1-name').value.trim() || 'Jade_Explorer';
+
+            rebuildLivingSerpents(game.snakeCount);
+
+            if (sel === '2p_ai') {
+                game.players = [
+                    { id: 0, name: p1Name, hex: '#10b981', threeColor: 0x10b981, tile: 1, isAI: false, isRemote: false, mesh: null },
+                    { id: 1, name: 'Temple_Guardian_AI', hex: '#f43f5e', threeColor: 0xf43f5e, tile: 1, isAI: true, isRemote: false, mesh: null }
+                ];
+            } else if (sel === '2p_pass') {
+                game.players = [
+                    { id: 0, name: p1Name, hex: '#10b981', threeColor: 0x10b981, tile: 1, isAI: false, isRemote: false, mesh: null },
+                    { id: 1, name: 'Ruby_Explorer', hex: '#f43f5e', threeColor: 0xf43f5e, tile: 1, isAI: false, isRemote: false, mesh: null }
+                ];
+            } else {
+                game.players = [
+                    { id: 0, name: p1Name, hex: '#10b981', threeColor: 0x10b981, tile: 1, isAI: false, isRemote: false, mesh: null },
+                    { id: 1, name: 'Ruby_Bot', hex: '#f43f5e', threeColor: 0xf43f5e, tile: 1, isAI: true, isRemote: false, mesh: null },
+                    { id: 2, name: 'Sapphire_Bot', hex: '#38bdf8', threeColor: 0x38bdf8, tile: 1, isAI: true, isRemote: false, mesh: null }
+                ];
+            }
+            enterMatchArena();
+        }
+
+        function enterMatchArena() {
+            game.inMatch = true;
+            game.turnIdx = 0;
+            game.phase = 'WAIT_ROLL';
+
+            document.getElementById('lobby-overlay').classList.add('hidden');
+            document.getElementById('scenic-return-pill').classList.add('hidden');
+            document.getElementById('btn-scenic').classList.add('hidden');
+            document.getElementById('victory-modal').classList.add('hidden');
+            document.getElementById('arena-hud').classList.remove('hidden');
+            document.getElementById('btn-exit-match').classList.remove('hidden');
+            document.getElementById('btn-exit-match').classList.add('flex');
+
+            spawnPlayer3DTotems();
+            beginTurn();
+        }
+
+        function getActivePlayer() {
+            return game.players[game.turnIdx];
+        }
+
+        function beginTurn() {
+            if (!game.inMatch) return;
+            game.phase = 'WAIT_ROLL';
+            updateMatchHUD();
+
+            const p = getActivePlayer();
+            if (p.isAI) {
+                setTimeout(() => {
+                    if (game.inMatch && game.phase === 'WAIT_ROLL' && getActivePlayer() === p) {
+                        const roll = Math.floor(Math.random() * 6) + 1;
+                        executeDiceRollSequence(roll, false);
+                    }
+                }, 900);
+            }
+        }
+
+        function handleRollDice() {
+            if (!game.inMatch || game.phase !== 'WAIT_ROLL') return;
+            const p = getActivePlayer();
+            if (p.isAI || p.isRemote) return;
+
+            const roll = Math.floor(Math.random() * 6) + 1;
+            if (game.mode === 'webrtc' && game.conn && game.conn.open) {
+                game.conn.send({ type: 'DICE_ROLLED', val: roll });
+            }
+            executeDiceRollSequence(roll, false);
+        }
+
+        function executeDiceRollSequence(val, fromRemote) {
+            game.phase = 'ROLLING';
+            game.diceVal = val;
+            TempleSFX.diceRoll();
+            updateMatchHUD();
+
+            world3D.diceSpinFrames = 26;
+            setTimeout(() => {
+                document.getElementById('dice-num-display').textContent = val;
+                movePlayerAlongBoard(getActivePlayer(), val);
+            }, 480);
+        }
+
+        function movePlayerAlongBoard(player, steps) {
+            game.phase = 'MOVING';
+            const targetTile = player.tile + steps;
+
+            // Classic exact-100 rule: if overshoot > 100, bounce back or stay put
+            if (targetTile > 100) {
+                showEventBanner("🧱", "OVERSHOT TILE 100!", `Need exact ${100 - player.tile} to crown the temple!`, "amber");
+                setTimeout(() => finishTurnAdvance(steps === 6), 1200);
+                return;
+            }
+
+            let remaining = steps;
+            function hopNextTile() {
+                if (remaining <= 0) {
+                    evaluateTileLanding(player, steps === 6);
+                    return;
+                }
+                player.tile++;
+                remaining--;
+                TempleSFX.stepHop(steps - remaining);
+                animateTotemToTile(player, player.tile, 8, () => {
+                    setTimeout(hopNextTile, 75);
+                });
+            }
+            hopNextTile();
+        }
+
+        function evaluateTileLanding(player, rolledSix) {
+            // 1. Check Victory at Tile 100!
+            if (player.tile === 100) {
+                game.phase = 'GAME_OVER';
+                updateMatchHUD();
+                TempleSFX.victoryFanfare();
+                document.getElementById('victory-title').textContent = `👑 ${player.name} Wins!`;
+                document.getElementById('victory-desc').textContent = `Conquered all 100 tiles and survived the roaming serpents!`;
+                document.getElementById('victory-modal').classList.remove('hidden');
+                return;
+            }
+
+            // 2. Check Golden Ladder Base
+            const ladder = LADDERS.find(l => l.from === player.tile);
+            if (ladder) {
+                TempleSFX.ladderClimb();
+                showEventBanner("🪜✨", "GOLDEN LADDER ASCENSION!", `${player.name} climbs from Tile ${ladder.from} up to Tile ${ladder.to}!`, "emerald");
+                player.tile = ladder.to;
+                animateTotemToTile(player, player.tile, 22, () => {
+                    updateMatchHUD();
+                    setTimeout(() => finishTurnAdvance(rolledSix), 750);
+                });
+                return;
+            }
+
+            // 3. Check Living Roaming Serpent Head Bite! (Live dynamic head tile OR immediate proximity to serpent fangs)
+            const bittenSerpent = findSerpentBitingTile(player.tile);
+            if (bittenSerpent) {
+                triggerSerpentBiteSlide(player, bittenSerpent, rolledSix);
+                return;
+            }
+
+            updateMatchHUD();
+            setTimeout(() => finishTurnAdvance(rolledSix), 420);
+        }
+
+        function findSerpentBitingTile(tileNum) {
+            const pt = tileToWorldXZ(tileNum);
+            for (const s of world3D.serpents) {
+                // Check exact head tile or if the living snake's head is currently slithering across this tile
+                const distToHead = Math.hypot(pt.x - s.headWorldX, pt.z - s.headWorldZ);
+                if (s.currentHeadTile === tileNum || distToHead < 1.05) {
+                    // Ensure tail tip is strictly lower so snake always pulls you down
+                    if (s.currentTailTile < tileNum) {
+                        return s;
+                    }
+                }
+            }
+            return null;
+        }
+
+        function triggerSerpentBiteSlide(player, serpent, rolledSix) {
+            TempleSFX.snakeBiteHiss();
+            serpent.biteFlashTimer = 45;
+
+            const fromTile = player.tile;
+            const tailTipTile = serpent.currentTailTile;
+            showEventBanner(
+                "🐍💥",
+                "BITTEN BY A LIVING SERPENT!",
+                `${player.name} is dragged down along the viper's spine from Tile ${fromTile} to its tail tip at Tile ${tailTipTile}!`,
+                "rose"
+            );
+
+            // Smoothly slide the player's totem along the 3D serpent's actual curved spine segments!
+            const spinePoints = serpent.spinePositions.map(v => v.clone());
+            let segIdx = 0;
+            function slideAlongSpine() {
+                if (segIdx >= spinePoints.length) {
+                    player.tile = tailTipTile;
+                    animateTotemToTile(player, tailTipTile, 8, () => {
+                        updateMatchHUD();
+                        setTimeout(() => finishTurnAdvance(rolledSix), 650);
+                    });
+                    return;
+                }
+                const sp = spinePoints[segIdx];
+                player.mesh.position.set(sp.x, sp.y + 0.35, sp.z);
+                segIdx++;
+                requestAnimationFrame(slideAlongSpine);
+            }
+            slideAlongSpine();
+        }
+
+        function finishTurnAdvance(bonusSix) {
+            if (!game.inMatch || game.phase === 'GAME_OVER') return;
+            if (!bonusSix) {
+                game.turnIdx = (game.turnIdx + 1) % game.players.length;
+            }
+            beginTurn();
+        }
+
+        function showEventBanner(emoji, title, sub, theme) {
+            const wrap = document.getElementById('event-banner');
+            const card = document.getElementById('event-banner-card');
+            document.getElementById('event-banner-emoji').textContent = emoji;
+            document.getElementById('event-banner-title').textContent = title;
+            document.getElementById('event-banner-sub').textContent = sub;
+
+            if (theme === 'rose') {
+                card.className = "temple-glass px-7 py-3.5 rounded-3xl border-2 border-rose-500 text-center shadow-2xl";
+                document.getElementById('event-banner-title').className = "font-mythic font-black text-lg md:text-2xl text-rose-400";
+            } else if (theme === 'emerald') {
+                card.className = "temple-glass px-7 py-3.5 rounded-3xl border-2 border-emerald-400 text-center shadow-2xl";
+                document.getElementById('event-banner-title').className = "font-mythic font-black text-lg md:text-2xl text-emerald-300";
+            } else {
+                card.className = "temple-glass px-7 py-3.5 rounded-3xl border-2 border-amber-400 text-center shadow-2xl";
+                document.getElementById('event-banner-title').className = "font-mythic font-black text-lg md:text-2xl text-amber-300";
+            }
+
+            wrap.classList.remove('hidden');
+            setTimeout(() => wrap.classList.add('hidden'), 2600);
+        }
+
+        function updateMatchHUD() {
+            const p = getActivePlayer();
+            const row = document.getElementById('players-hud-row');
+            row.innerHTML = game.players.map((pl, idx) => {
+                const isTurn = (idx === game.turnIdx);
+                return `
+                    <div class="temple-glass rounded-2xl px-3.5 py-2 flex items-center justify-between ${isTurn ? 'active-turn-glow' : 'opacity-75'}"
+                         style="border-color: ${pl.hex}">
+                        <div class="flex items-center gap-2 overflow-hidden">
+                            <span class="w-3.5 h-3.5 rounded-full flex-shrink-0" style="background:${pl.hex}; box-shadow:0 0 10px ${pl.hex}"></span>
+                            <span class="font-bold text-xs md:text-sm text-white truncate">${pl.name}</span>
+                        </div>
+                        <span class="font-mythic font-extrabold text-xs md:text-sm text-amber-300 flex-shrink-0">
+                            Tile ${pl.tile}/100
+                        </span>
+                    </div>
+                `;
+            }).join('');
+
+            const head = document.getElementById('turn-headline');
+            const sub = document.getElementById('turn-subtext');
+            const btn = document.getElementById('btn-roll-dice');
+
+            head.textContent = `${p.name}'s Turn`;
+            head.style.color = p.hex;
+
+            if (p.isRemote) {
+                sub.textContent = `Waiting for ${p.name} to roll on their device...`;
+                btn.disabled = true;
+            } else if (p.isAI) {
+                sub.textContent = `Temple Guardian AI is rolling the stone die...`;
+                btn.disabled = true;
+            } else if (game.phase === 'WAIT_ROLL') {
+                sub.textContent = `Watch the roaming serpents! Roll Dice or press Spacebar.`;
+                btn.disabled = false;
+            } else {
+                sub.textContent = `Advancing across the temple tiles...`;
+                btn.disabled = true;
+            }
+        }
+
+        function requestRematch() {
+            if (game.mode === 'webrtc' && game.conn && game.conn.open) {
+                game.conn.send({ type: 'REMATCH' });
+            }
+            if (game.mode === 'webrtc') {
+                setupWebRTCMatch(game.players[0].name, game.players[1].name, game.snakeCount, world3D.simTime);
+            } else {
+                startLocalMatch();
+            }
+        }
+
+        function openExitModal() { document.getElementById('exit-modal').classList.remove('hidden'); }
+        function closeExitModal() { document.getElementById('exit-modal').classList.add('hidden'); }
+
+        function exitToLobby() {
+            closeExitModal();
+            game.inMatch = false;
+            if (game.pingTimer) clearInterval(game.pingTimer);
+            if (fallbackBC) { fallbackBC.close(); fallbackBC = null; }
+            if (game.conn) { try { game.conn.close(); } catch (e) {} game.conn = null; }
+            if (game.peer) { try { game.peer.destroy(); } catch (e) {} game.peer = null; }
+
+            clearPlayer3DTotems();
+            ['arena-hud', 'victory-modal', 'btn-exit-match', 'ping-badge'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+
+            document.getElementById('host-idle-box').classList.remove('hidden');
+            document.getElementById('host-active-box').classList.add('hidden');
+            document.getElementById('btn-create-room').disabled = false;
+            document.getElementById('btn-create-room').innerHTML = `<i class="fa-solid fa-satellite-dish"></i> Create Room & Invite Link`;
+            document.getElementById('btn-join-room').disabled = false;
+            document.getElementById('btn-join-room').innerHTML = `<i class="fa-solid fa-bolt"></i> Connect & Enter Temple`;
+
+            document.getElementById('btn-scenic').classList.remove('hidden');
+            document.getElementById('lobby-overlay').classList.remove('hidden');
+        }
+
+        /* ---------------------------------------------------------------------
+           H. THREE.JS 3D TEMPLE BOARD, GOLDEN LADDERS & LIVING SLITHERING SNAKES
+           --------------------------------------------------------------------- */
+        const world3D = {
+            scene: null,
+            camera: null,
+            renderer: null,
+            boardGroup: null,
+            diceMesh: null,
+            serpents: [],
+            playerMeshes: [],
+            simTime: 0,
+
+            camPreset: 0,
+            camAngle: 0.45,
+            camHeight: 16.5,
+            camRadius: 15.8,
+            isDragging: false,
+            prevMouse: { x: 0, y: 0 },
+            diceSpinFrames: 0
+        };
+
+        function initThreeScene() {
+            const canvas = document.getElementById('serpent-3d-canvas');
+            const w = window.innerWidth || 800;
+            const h = window.innerHeight || 600;
+
+            world3D.scene = new THREE.Scene();
+            world3D.scene.fog = new THREE.FogExp2(0x040d0a, 0.022);
+
+            world3D.camera = new THREE.PerspectiveCamera(46, w / h, 0.1, 200);
+            world3D.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+            world3D.renderer.setSize(w, h);
+            world3D.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            world3D.renderer.shadowMap.enabled = true;
+
+            // Jungle Temple Atmospheric Lighting
+            const ambient = new THREE.AmbientLight(0xa7f3d0, 0.72);
+            world3D.scene.add(ambient);
+
+            const sunLight = new THREE.DirectionalLight(0xfef3c7, 1.15);
+            sunLight.position.set(12, 24, 12);
+            sunLight.castShadow = true;
+            world3D.scene.add(sunLight);
+
+            const emeraldGlow = new THREE.PointLight(0x10b981, 1.8, 36);
+            emeraldGlow.position.set(-9, 6, 9);
+            world3D.scene.add(emeraldGlow);
+
+            const amberGlow = new THREE.PointLight(0xf59e0b, 1.6, 36);
+            amberGlow.position.set(9, 6, -9);
+            world3D.scene.add(amberGlow);
+
+            build10x10TempleBoard();
+            build3DGoldenLadders();
+            build3DTempleDice();
+            rebuildLivingSerpents(7);
+
+            // Mouse/Touch Camera Orbit
+            canvas.addEventListener('pointerdown', (e) => {
+                world3D.isDragging = true;
+                world3D.prevMouse = { x: e.clientX, y: e.clientY };
+            });
+            window.addEventListener('pointerup', () => { world3D.isDragging = false; });
+            window.addEventListener('pointermove', (e) => {
+                if (!world3D.isDragging) return;
+                const dx = e.clientX - world3D.prevMouse.x;
+                const dy = e.clientY - world3D.prevMouse.y;
+                world3D.camAngle -= dx * 0.007;
+                world3D.camHeight = Math.max(9, Math.min(24, world3D.camHeight + dy * 0.06));
+                world3D.prevMouse = { x: e.clientX, y: e.clientY };
+            });
+        }
+
+        function makeTileNumberTexture(num, bgHex, borderHex, textHex) {
+            const c = document.createElement('canvas');
+            c.width = 128; c.height = 128;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = bgHex;
+            ctx.fillRect(0, 0, 128, 128);
+            ctx.strokeStyle = borderHex;
+            ctx.lineWidth = 6;
+            ctx.strokeRect(3, 3, 122, 122);
+
+            ctx.fillStyle = textHex;
+            ctx.font = '800 44px Cinzel, serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(String(num), 64, 66);
+
+            return new THREE.CanvasTexture(c);
+        }
+
+        function build10x10TempleBoard() {
+            world3D.boardGroup = new THREE.Group();
+            world3D.scene.add(world3D.boardGroup);
+
+            // Carved Obsidian & Gold Temple Plinth
+            const plinth = new THREE.Mesh(
+                new THREE.BoxGeometry(16.2, 0.8, 16.2),
+                new THREE.MeshStandardMaterial({ color: 0x061410, metalness: 0.75, roughness: 0.25 })
+            );
+            plinth.position.y = -0.42;
+            plinth.receiveShadow = true;
+            world3D.boardGroup.add(plinth);
+
+            const goldTrim = new THREE.Mesh(
+                new THREE.BoxGeometry(16.5, 0.22, 16.5),
+                new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.85, roughness: 0.2 })
+            );
+            goldTrim.position.y = -0.15;
+            world3D.boardGroup.add(goldTrim);
+
+            // 100 Numbered Stone & Jade Tiles
+            const tileGeo = new THREE.BoxGeometry(1.42, 0.16, 1.42);
+            const ladderStarts = new Set(LADDERS.map(l => l.from));
+
+            for (let t = 1; t <= 100; t++) {
+                const pos = tileToWorldXZ(t);
+                const isEven = (pos.row + pos.col) % 2 === 0;
+                let bg = isEven ? '#0d3328' : '#134e3e';
+                let border = '#34d399';
+                let txtCol = '#ecfdf5';
+
+                if (t === 100) {
+                    bg = '#78350f'; border = '#fde047'; txtCol = '#fef08a';
+                } else if (ladderStarts.has(t)) {
+                    bg = '#065f46'; border = '#fbbf24'; txtCol = '#fde047';
+                }
+
+                const tex = makeTileNumberTexture(t, bg, border, txtCol);
+                const mat = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.35, roughness: 0.45 });
+                const tileMesh = new THREE.Mesh(tileGeo, mat);
+                tileMesh.position.set(pos.x, 0.08, pos.z);
+                tileMesh.receiveShadow = true;
+                world3D.boardGroup.add(tileMesh);
+            }
+        }
+
+        function build3DGoldenLadders() {
+            const railMat = new THREE.MeshStandardMaterial({
+                color: 0xfbbf24,
+                emissive: 0xb45309,
+                emissiveIntensity: 0.35,
+                metalness: 0.88,
+                roughness: 0.15
+            });
+
+            LADDERS.forEach(lad => {
+                const start = tileToWorldXZ(lad.from);
+                const end = tileToWorldXZ(lad.to);
+                const p1 = new THREE.Vector3(start.x, 0.24, start.z);
+                const p2 = new THREE.Vector3(end.x, 0.24, end.z);
+
+                const dir = new THREE.Vector3().subVectors(p2, p1);
+                const len = dir.length();
+                const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
+                const perp = new THREE.Vector3(-dir.z, 0, dir.x).normalize().multiplyScalar(0.26);
+
+                // Two parallel golden rails
+                [-1, 1].forEach(side => {
+                    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, len, 12), railMat);
+                    rail.position.copy(mid).addScaledVector(perp, side);
+                    rail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+                    world3D.boardGroup.add(rail);
+                });
+
+                // Rungs along the ladder
+                const rungCount = Math.max(4, Math.floor(len / 0.65));
+                for (let r = 1; r < rungCount; r++) {
+                    const t = r / rungCount;
+                    const rungPos = new THREE.Vector3().lerpVectors(p1, p2, t);
+                    const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.52, 10), railMat);
+                    rung.position.copy(rungPos);
+                    rung.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), perp.clone().normalize());
+                    world3D.boardGroup.add(rung);
+                }
+            });
+        }
+
+        function build3DTempleDice() {
+            const mats = [1, 6, 2, 5, 3, 4].map(num => {
+                const tex = makeTileNumberTexture(num, '#061410', '#fbbf24', num === 6 ? '#fde047' : '#34d399');
+                return new THREE.MeshStandardMaterial({ map: tex, metalness: 0.45, roughness: 0.2 });
+            });
+            world3D.diceMesh = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.3, 1.3), mats);
+            world3D.diceMesh.position.set(0, 3.6, 8.6);
+            world3D.scene.add(world3D.diceMesh);
+        }
+
+        /* ---------------------------------------------------------------------
+           I. REALISTIC ARTICULATED 3D SERPENTS (HEAD, FANGS, EYES, SCALED BODY
+              & POINTED TAIL TIP WITH LIVE SLOW SLITHERING MOTION)
+           --------------------------------------------------------------------- */
+        function rebuildLivingSerpents(count) {
+            // Remove existing serpents
+            world3D.serpents.forEach(s => world3D.scene.remove(s.group));
+            world3D.serpents = [];
+
+            const segCount = 20;
+            for (let i = 0; i < count; i++) {
+                const tpl = SERPENT_TEMPLATES[i % SERPENT_TEMPLATES.length];
+                const group = new THREE.Group();
+                const segments = [];
+
+                const matPrimary = new THREE.MeshStandardMaterial({
+                    color: tpl.color,
+                    roughness: 0.35,
+                    metalness: 0.25
+                });
+                const matStripe = new THREE.MeshStandardMaterial({
+                    color: tpl.stripe,
+                    emissive: tpl.stripe,
+                    emissiveIntensity: 0.18,
+                    roughness: 0.3
+                });
+
+                // 0: Detailed Sculpted Serpent Head + Glowing Eyes + White Fangs + Forked Tongue
+                const headGroup = new THREE.Group();
+                const skull = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.78, 14), matPrimary);
+                skull.rotation.x = Math.PI / 2;
+                skull.scale.set(1.15, 1.0, 0.68);
+                headGroup.add(skull);
+
+                // Glowing Amber/Red Serpent Eyes
+                const eyeMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+                [-0.17, 0.17].forEach(ex => {
+                    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 10), eyeMat);
+                    eye.position.set(ex, 0.11, 0.12);
+                    headGroup.add(eye);
+                });
+
+                // Twin Curved Fangs
+                const fangMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+                [-0.11, 0.11].forEach(fx => {
+                    const fang = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.16, 8), fangMat);
+                    fang.rotation.x = Math.PI;
+                    fang.position.set(fx, -0.08, 0.28);
+                    headGroup.add(fang);
+                });
+
+                // Forked Crimson Tongue
+                const tongue = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.04, 0.015, 0.34),
+                    new THREE.MeshBasicMaterial({ color: 0xf43f5e })
+                );
+                tongue.position.set(0, -0.04, 0.48);
+                headGroup.add(tongue);
+
+                group.add(headGroup);
+                segments.push(headGroup);
+
+                // 1..segCount-1: Tapered Articulated Body Scales down to a Sharp Tail Tip!
+                for (let s = 1; s < segCount; s++) {
+                    const ratio = s / (segCount - 1); // 0 near neck -> 1 at tail tip
+                    const radius = Math.max(0.045, 0.27 * Math.pow(1 - ratio, 0.72));
+                    const segGeo = (s === segCount - 1)
+                        ? new THREE.ConeGeometry(0.08, 0.35, 10)
+                        : new THREE.SphereGeometry(radius, 12, 10);
+
+                    const segMesh = new THREE.Mesh(segGeo, s % 2 === 0 ? matPrimary : matStripe);
+                    if (s === segCount - 1) segMesh.rotation.x = -Math.PI / 2;
+                    group.add(segMesh);
+                    segments.push(segMesh);
+                }
+
+                world3D.scene.add(group);
+                world3D.serpents.push({
+                    tpl,
+                    group,
+                    segments,
+                    tongue,
+                    spinePositions: Array.from({ length: segCount }, () => new THREE.Vector3()),
+                    headWorldX: 0,
+                    headWorldZ: 0,
+                    currentHeadTile: tpl.homeHead,
+                    currentTailTile: tpl.homeTail,
+                    biteFlashTimer: 0
+                });
+            }
+            updateLivingSerpents(0);
+        }
+
+        function updateLivingSerpents(dt) {
+            // Pause serpent roaming mid-slide so the bite path remains consistent
+            if (game.phase !== 'MOVING') {
+                world3D.simTime += dt;
+            }
+            const t = world3D.simTime;
+
+            world3D.serpents.forEach(s => {
+                const tpl = s.tpl;
+                const baseHead = tileToWorldXZ(tpl.homeHead);
+                const baseTail = tileToWorldXZ(tpl.homeTail);
+
+                // Slow organic patrol offset across nearby board tiles
+                const driftX = Math.sin(t * tpl.freq + tpl.phase) * tpl.ampX;
+                const driftZ = Math.cos(t * tpl.freq * 0.8 + tpl.phase) * tpl.ampZ;
+
+                const hx = Math.max(-6.4, Math.min(6.4, baseHead.x + driftX));
+                const hz = Math.max(-6.4, Math.min(4.8, baseHead.z + driftZ));
+
+                // Tail tip follows smoothly behind and lower on the board
+                const tx = Math.max(-6.4, Math.min(6.4, baseTail.x + driftX * 0.75));
+                const tz = Math.max(hz + 1.8, Math.min(6.4, baseTail.z + driftZ * 0.65));
+
+                s.headWorldX = hx;
+                s.headWorldZ = hz;
+                s.currentHeadTile = worldXZToTile(hx, hz);
+                s.currentTailTile = Math.min(s.currentHeadTile - 6, worldXZToTile(tx, tz));
+
+                // Vector from head to tail + perpendicular vector for sinusoidal slither wave
+                const dx = tx - hx;
+                const dz = tz - hz;
+                const len = Math.max(0.1, Math.hypot(dx, dz));
+                const perpX = -dz / len;
+                const perpZ = dx / len;
+
+                const totalSegs = s.segments.length;
+                for (let i = 0; i < totalSegs; i++) {
+                    const u = i / (totalSegs - 1); // 0 = Head, 1 = Tail Tip
+                    // Traveling S-wave slithering down the serpent's spine
+                    const slitherMag = Math.sin(u * Math.PI * 3.2 - t * 3.4 + tpl.phase) * 0.48 * Math.sin(u * Math.PI * 0.85 + 0.15);
+                    const px = hx + dx * u + perpX * slitherMag;
+                    const pz = hz + dz * u + perpZ * slitherMag;
+                    const py = 0.26 + Math.sin(u * Math.PI) * 0.08;
+
+                    s.spinePositions[i].set(px, py, pz);
+                    s.segments[i].position.set(px, py, pz);
+                }
+
+                // Orient Head forward along slither direction & flick forked tongue
+                const neck = s.spinePositions[1];
+                const head = s.spinePositions[0];
+                const lookTarget = new THREE.Vector3(head.x + (head.x - neck.x), head.y, head.z + (head.z - neck.z));
+                s.segments[0].lookAt(lookTarget);
+
+                if (s.tongue) {
+                    s.tongue.scale.z = 0.6 + Math.abs(Math.sin(t * 7 + tpl.phase)) * 0.8;
+                }
+
+                // Orient tail tip cone along final segment vector
+                const tailTip = s.segments[totalSegs - 1];
+                const preTail = s.spinePositions[totalSegs - 2];
+                const tailDir = new THREE.Vector3().subVectors(s.spinePositions[totalSegs - 1], preTail).normalize();
+                if (tailDir.lengthSq() > 0.001) {
+                    tailTip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tailDir);
+                }
+            });
+        }
+
+        /* ---------------------------------------------------------------------
+           J. 3D PLAYER TOTEMS & CAMERA LOOP
+           --------------------------------------------------------------------- */
+        function clearPlayer3DTotems() {
+            world3D.playerMeshes.forEach(m => world3D.scene.remove(m));
+            world3D.playerMeshes = [];
+        }
+
+        function spawnPlayer3DTotems() {
+            clearPlayer3DTotems();
+            game.players.forEach((pl, idx) => {
+                const grp = new THREE.Group();
+                const base = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.32, 0.4, 0.25, 20),
+                    new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.85, roughness: 0.2 })
+                );
+                base.position.y = 0.12;
+                grp.add(base);
+
+                const body = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.18, 0.28, 0.62, 20),
+                    new THREE.MeshStandardMaterial({ color: pl.threeColor, emissive: pl.threeColor, emissiveIntensity: 0.35 })
+                );
+                body.position.y = 0.52;
+                grp.add(body);
+
+                const crown = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.24, 0),
+                    new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xd97706, emissiveIntensity: 0.5 })
+                );
+                crown.position.y = 1.02;
+                grp.add(crown);
+
+                const startPos = tileToWorldXZ(1);
+                const offset = (idx - 0.5) * 0.32;
+                grp.position.set(startPos.x + offset, 0.18, startPos.z + offset);
+                world3D.scene.add(grp);
+                world3D.playerMeshes.push(grp);
+                pl.mesh = grp;
+            });
+        }
+
+        function animateTotemToTile(player, tileNum, frames = 10, onDone = null) {
+            if (!player.mesh) { if (onDone) onDone(); return; }
+            const dest = tileToWorldXZ(tileNum);
+            const offset = (player.id - 0.5) * 0.28;
+            const targetX = dest.x + offset;
+            const targetZ = dest.z + offset;
+            const start = player.mesh.position.clone();
+            let f = 0;
+
+            function step() {
+                f++;
+                const u = f / frames;
+                player.mesh.position.x = start.x + (targetX - start.x) * u;
+                player.mesh.position.z = start.z + (targetZ - start.z) * u;
+                player.mesh.position.y = 0.18 + Math.sin(u * Math.PI) * 0.65;
+                if (f < frames) {
+                    requestAnimationFrame(step);
+                } else {
+                    player.mesh.position.set(targetX, 0.18, targetZ);
+                    if (onDone) onDone();
+                }
+            }
+            step();
+        }
+
+        function cycleCameraAngle() {
+            TempleSFX.click();
+            world3D.camPreset = (world3D.camPreset + 1) % 2;
+            if (world3D.camPreset === 0) {
+                world3D.camHeight = 16.5;
+                world3D.camRadius = 15.8;
+                document.getElementById('cam-label').textContent = '3D Angled';
+            } else {
+                world3D.camHeight = 23.5;
+                world3D.camRadius = 3.5;
+                document.getElementById('cam-label').textContent = 'Top-Down';
+            }
+        }
+
+        let lastFrameTs = performance.now();
+        function animateLoop(nowTs) {
+            requestAnimationFrame(animateLoop);
+            if (!world3D.renderer) return;
+
+            const dt = Math.min(0.05, (nowTs - lastFrameTs) / 1000);
+            lastFrameTs = nowTs;
+
+            updateLivingSerpents(dt);
+
+            if (!game.inMatch && !world3D.isDragging) {
+                world3D.camAngle += 0.0028;
+            }
+
+            world3D.camera.position.x = Math.sin(world3D.camAngle) * world3D.camRadius;
+            world3D.camera.position.z = Math.cos(world3D.camAngle) * world3D.camRadius;
+            world3D.camera.position.y = world3D.camHeight;
+            world3D.camera.lookAt(0, 0, 0);
+
+            if (world3D.diceMesh) {
+                if (world3D.diceSpinFrames > 0) {
+                    world3D.diceSpinFrames--;
+                    world3D.diceMesh.rotation.x += 0.36;
+                    world3D.diceMesh.rotation.y += 0.42;
+                    world3D.diceMesh.position.y = 3.6 + Math.sin((world3D.diceSpinFrames / 26) * Math.PI) * 1.5;
+                } else {
+                    world3D.diceMesh.rotation.y += 0.01;
+                    world3D.diceMesh.position.y = 3.6 + Math.sin(nowTs * 0.003) * 0.14;
+                }
+            }
+
+            world3D.renderer.render(world3D.scene, world3D.camera);
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && game.inMatch && game.phase === 'WAIT_ROLL') {
+                if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+                e.preventDefault();
+                handleRollDice();
+            }
+        });
+
+        window.addEventListener('resize', () => {
+            if (!world3D.renderer || !world3D.camera) return;
+            const w = window.innerWidth || 800;
+            const h = window.innerHeight || 600;
+            world3D.camera.aspect = w / h;
+            world3D.camera.updateProjectionMatrix();
+            world3D.renderer.setSize(w, h);
+        });
+
+        window.onload = function () {
+            initThreeScene();
+            requestAnimationFrame(animateLoop);
+
+            const params = new URLSearchParams(window.location.search);
+            const r = params.get('room');
+            if (r) {
+                setLobbyMode('webrtc');
+                document.getElementById('input-join-code').value = r.toUpperCase().slice(0, 6);
+                showLobbyToast(`Invite Link detected for Room ${r.toUpperCase()}! Click Connect & Enter Temple.`);
+            }
+        };
+    </script>
+</body>
+</html>
